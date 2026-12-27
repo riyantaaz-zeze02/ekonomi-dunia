@@ -23,12 +23,12 @@
      ===================================================================== */
   const URUT = TINGKAT.map(t => t.id);
   const WARNA = [
-    { utama: "#C8324A", tinta: "#6E1423", kertas: "#FBEDEE" },
-    { utama: "#2F6FB0", tinta: "#12355B", kertas: "#EAF2FA" },
-    { utama: "#27794B", tinta: "#14452F", kertas: "#E9F5EE" },
-    { utama: "#7B4BB3", tinta: "#3C1D63", kertas: "#F2ECF9" },
-    { utama: "#A05F27", tinta: "#4F2D12", kertas: "#F8F0E7" },
-    { utama: "#6B7480", tinta: "#2B3036", kertas: "#EFF1F3" },
+    { utama: "#14532D", tinta: "#111111", kertas: "#FFFFFF" },
+    { utama: "#15803D", tinta: "#111111", kertas: "#FFFFFF" },
+    { utama: "#1E9E50", tinta: "#111111", kertas: "#FFFFFF" },
+    { utama: "#4D7C0F", tinta: "#111111", kertas: "#FFFFFF" },
+    { utama: "#047857", tinta: "#111111", kertas: "#FFFFFF" },
+    { utama: "#262626", tinta: "#111111", kertas: "#FFFFFF" },
   ];
   const KELOPAK = [36, 28, 20, 14, 9, 5];
   const PINTU = [[60, 56], [56, 58], [62, 50], [66, 62], [54, 60]]; // letak pintu tiap adegan, persen
@@ -124,8 +124,22 @@
     STRUK.forEach(s => ada(s.konsep, `STRUK "${s.baris}"`));
     JEMBATAN.forEach(j => [j.a, j.b].forEach(t => { if (!URUT.includes(t)) salah.push(`JEMBATAN: tingkat "${t}" tidak dikenal`); }));
     Object.values(FAKTA_KONSEP).flat().forEach(n => { if (!fakta(n)) salah.push(`FAKTA "${n}" tidak ditemukan`); });
+    BAGIAN_BELAJAR.forEach(b => {
+      if (!JALUR_BELAJAR.some(j => j.id === b.jalur)) salah.push(`BAGIAN_BELAJAR "${b.id}": jalur "${b.jalur}" tidak dikenal`);
+      if (!["Dasar", "Menengah", "Lanjut"].includes(b.level)) salah.push(`BAGIAN_BELAJAR "${b.id}": level "${b.level}" tidak dikenal`);
+    });
+    const idModul = new Set();
+    MODUL.forEach(m => {
+      if (idModul.has(m.id)) salah.push(`MODUL: id ganda "${m.id}"`);
+      idModul.add(m.id);
+      if (m.alat && !ALAT_BELAJAR[m.alat]) salah.push(`MODUL "${m.id}": alat "${m.alat}" tidak dikenal`);
+      if (!BAGIAN_BELAJAR.some(b => b.id === m.bagian)) salah.push(`MODUL "${m.id}": bagian "${m.bagian}" tidak dikenal`);
+      m.rujukan.split(" ").forEach(k => { if (!SUMBER_BELAJAR.some(x => x.kode === k)) salah.push(`MODUL "${m.id}": rujukan "${k}" tidak ada di SUMBER_BELAJAR`); });
+      m.konsep.forEach(id => ada(id, `MODUL "${m.id}"`));
+      m.soal.forEach((q, i) => { if (!(q.benar >= 0 && q.benar < q.pilihan.length)) salah.push(`MODUL "${m.id}" soal ${i + 1}: indeks benar di luar pilihan`); });
+    });
     salah.forEach(s => console.error("Pemeriksaan data:", s));
-    if (!salah.length) console.info(`Pemeriksaan data: tidak ada kesalahan (${KONSEP.length} konsep, ${HUBUNGAN.length} hubungan, ${RIAK.length} riak).`);
+    if (!salah.length) console.info(`Pemeriksaan data: tidak ada kesalahan (${KONSEP.length} konsep, ${HUBUNGAN.length} hubungan, ${RIAK.length} riak, ${MODUL.length} pelajaran).`);
     return salah;
   }
 
@@ -504,6 +518,8 @@
       `<h3>Contoh kopi</h3><p>${esc(k.kopi)}${/\d/.test(k.kopi) ? FIKTIF : ""}</p>`;
     if (k.naik) h += `<p class="arah-label">Arah naik: <strong>${esc(k.naik)}</strong>. Arah turun: <strong>${esc(k.turun)}</strong>.</p>`;
     else h += `<p class="lensa">Konsep ini lensa berpikir, bukan sebab-akibat.</p>`;
+    const mod = MODUL.filter(m => m.konsep.includes(k.id));
+    if (mod.length) h += `<h3>Pelajari</h3><ul class="tautan-modul">${mod.map(m => `<li><a href="#/belajar/${m.id}">${esc(m.judul)}</a></li>`).join("")}</ul>`;
     const fk = (FAKTA_KONSEP[k.id] || []).map(fakta).filter(Boolean);
     if (fk.length) h += `<h3>Angka nyata</h3>${fk.map(htmlFakta).join("")}`;
     const keluar = KELUAR_DARI[k.id] || [], masuk = MASUK_KE[k.id] || [];
@@ -743,11 +759,11 @@
   /* =====================================================================
      11. Alamat dan tampilan
      ===================================================================== */
-  const HALAMAN = ["peta", "jembatan", "cermin", "kuis"];
+  const HALAMAN = ["peta", "jembatan", "cermin", "kuis", "belajar"];
 
   function perbaruiJudul() {
     const t = tampilan();
-    const nama = { peta: "Peta cincin", jembatan: "Jembatan", cermin: "Cermin", kuis: "Kuis", cerita: "Perjalanan Rp25.000" }[t];
+    const nama = { peta: "Peta cincin", jembatan: "Jembatan", cermin: "Cermin", kuis: "Kuis", cerita: "Perjalanan Rp25.000", belajar: modulAktif === null ? "Belajar" : MODUL[modulAktif].judul }[t];
     const sub = konsepAktif && (t === "jelajah" || t === "cerita") ? K_ID[konsepAktif].nama : TINGKAT[kini].nama;
     document.title = `${nama && t !== "cerita" ? nama : sub} · Jagat Ekonomi`;
   }
@@ -793,6 +809,10 @@
       await keJelajah(K_ID[id].t, id);
     } else if (HALAMAN.includes(a)) {
       rencanaTerbang = null;
+      if (a === "belajar") {
+        if (b && M_ID[b] === undefined) history.replaceState(null, "", "#/belajar");
+        renderBelajar(M_ID[b]);
+      }
       setTampilan(a);
       if (a === "jembatan") tampilJembatan(b, c);
       if (a === "kuis" && !kuis) mulaiKuis();
@@ -1228,6 +1248,217 @@
   }
 
   /* =====================================================================
+     16b. Belajar: kurikulum pengantar ekonomi (materi di js/kurikulum.js)
+     ===================================================================== */
+  const M_ID = Object.fromEntries(MODUL.map((m, i) => [m.id, i]));
+  const S_ID = Object.fromEntries(SUMBER_BELAJAR.map(x => [x.kode, x]));
+  const KUNCI_BELAJAR = "jagat-ekonomi:belajar-selesai";
+  const coba = {}; // id modul -> per soal, pilihan yang sudah dicoba
+  let modulAktif = null;
+  let selesai = new Set();
+  try { selesai = new Set(JSON.parse(localStorage.getItem(KUNCI_BELAJAR)) || []); } catch { /* penyimpanan tidak tersedia */ }
+  const simpanSelesai = () => { try { localStorage.setItem(KUNCI_BELAJAR, JSON.stringify([...selesai])); } catch { /* abaikan */ } };
+  const kodeRujukan = m => m.rujukan.split(" ");
+
+  const B_ID = Object.fromEntries(BAGIAN_BELAJAR.map(b => [b.id, b]));
+  const jalurDari = m => JALUR_BELAJAR.find(j => j.id === B_ID[m.bagian].jalur);
+  const modulJalur = j => MODUL.filter(m => B_ID[m.bagian].jalur === j.id);
+  const TINGKAT_LEVEL = { Dasar: 1, Menengah: 2, Lanjut: 3 };
+  const htmlLevel = level => `<span class="level" data-n="${TINGKAT_LEVEL[level]}"><span class="level-batang" aria-hidden="true"><i></i><i></i><i></i></span>${esc(level)}</span>`;
+
+  function htmlDaftarBelajar() {
+    let h = `<h1 tabindex="-1">Belajar</h1>` +
+      `<p>${JALUR_BELAJAR.length} jalur dan ${MODUL.length} pelajaran berurutan, disusun dari silabus kampus dan sumber terbaik dunia. Setiap pelajaran ditutup latihan dan tersambung ke peta di Jelajah.</p>` +
+      `<p class="baris-tombol">${JALUR_BELAJAR.map(j => `<button type="button" class="tombol" data-lompat="jalur-${j.id}">${esc(j.nama)}</button>`).join("")}</p>`;
+    JALUR_BELAJAR.forEach(j => {
+      const daftar = modulJalur(j), n = daftar.filter(m => selesai.has(m.id)).length;
+      let no = 0;
+      h += `<section class="jalur" id="jalur-${j.id}" aria-labelledby="judul-jalur-${j.id}">` +
+        `<h2 class="judul-jalur" id="judul-jalur-${j.id}" tabindex="-1">${esc(j.nama)}</h2><p>${esc(j.ket)}</p>` +
+        `<div class="kemajuan"><label for="kemajuan-${j.id}">${n} dari ${daftar.length} pelajaran selesai</label><progress id="kemajuan-${j.id}" max="${daftar.length}" value="${n}"></progress></div>`;
+      BAGIAN_BELAJAR.filter(b => b.jalur === j.id).forEach(b => {
+        h += `<h3 class="judul-bagian">${esc(b.nama)} ${htmlLevel(b.level)}</h3><ol class="daftar-modul">` + MODUL.filter(m => m.bagian === b.id).map(m => {
+          no++;
+          const ok = selesai.has(m.id);
+          return `<li><a href="#/belajar/${m.id}"${ok ? " data-selesai" : ""}><span class="no" aria-hidden="true">${no}</span>` +
+            `<span class="modul-teks"><span class="modul-judul">${esc(m.judul)}</span>` +
+            `<span class="chip-baris">${kodeRujukan(m).map(k => `<span class="chip">${esc(S_ID[k].singkat)}</span>`).join("")}${m.alat ? `<span class="chip chip-alat">Kalkulator</span>` : ""}</span></span>` +
+            `<span class="status">${ok ? "Selesai" : ""}</span></a></li>`;
+        }).join("") + `</ol>`;
+      });
+      h += `</section>`;
+    });
+    h += `<h2>Sumber kurikulum</h2><p class="kecil">Topik dan urutannya diambil dari silabus resmi dan tulisan asli berikut. Penjelasan, contoh, dan soal ditulis ulang dalam bahasa Indonesia.</p><ul class="daftar-sumber">` +
+      SUMBER_BELAJAR.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nama)}</a><span>${esc(x.catatan)}</span></li>`).join("") + `</ul>` +
+      `<p class="peringatan">Untuk belajar, bukan saran investasi.</p>`;
+    if (selesai.size) h += `<p><button type="button" class="tombol" id="ulang-belajar">Hapus tanda selesai</button></p>`;
+    return h;
+  }
+
+  /* Kalkulator di pelajaran investor. Angka masukan dalam rupiah, miliar rupiah, atau persen. */
+  const rpBesar = n => {
+    const t = Math.abs(n), tanda = n < 0 ? "−" : "";
+    const f = (x, s) => `${tanda}Rp${x.toLocaleString("id-ID", { maximumFractionDigits: x < 10 ? 2 : 1 })} ${s}`;
+    if (t >= 1e12) return f(t / 1e12, "triliun");
+    if (t >= 1e9) return f(t / 1e9, "miliar");
+    if (t >= 1e6) return f(t / 1e6, "juta");
+    return tanda + rp(t);
+  };
+  const persen = (x, d = 1) => Number.isFinite(x) ? `${(x * 100).toLocaleString("id-ID", { maximumFractionDigits: d })}%` : "–";
+  const kali = x => Number.isFinite(x) && x > 0 ? `${x.toLocaleString("id-ID", { maximumFractionDigits: 1 })} kali` : "–";
+
+  function nilaiMajemuk(awal, bulanan, r, tahun) {
+    const i = Math.pow(1 + r, 1 / 12) - 1, n = 12 * tahun;
+    return awal * Math.pow(1 + r, tahun) + bulanan * (Math.abs(i) < 1e-12 ? n : (Math.pow(1 + i, n) - 1) / i);
+  }
+
+  function nilaiDcf({ fcf, g1, tahun, gt, r, kas, saham }) { // fcf dan kas dalam miliar, saham dalam juta lembar
+    if (r <= gt) return null;
+    let pvProyeksi = 0, arus = fcf;
+    for (let t = 1; t <= tahun; t++) { arus *= 1 + g1; pvProyeksi += arus / Math.pow(1 + r, t); }
+    const pvTerminal = arus * (1 + gt) / (r - gt) / Math.pow(1 + r, tahun);
+    const ekuitas = pvProyeksi + pvTerminal + kas;
+    return { pvProyeksi, pvTerminal, ekuitas, perSaham: ekuitas * 1e9 / (saham * 1e6) };
+  }
+
+  const ALAT_BELAJAR = {
+    majemuk: {
+      judul: "Kalkulator bunga majemuk",
+      isian: [["awal", "Modal awal (Rp)", 0, 100000], ["bulanan", "Setoran per bulan (Rp)", 500000, 50000], ["imbal", "Imbal hasil per tahun (%)", 10, 0.5], ["tahun", "Lama (tahun)", 30, 1], ["biaya", "Biaya per tahun (%)", 1, 0.1]],
+      hitung: v => {
+        const tahun = Math.max(0, Math.round(v.tahun));
+        const setor = v.awal + v.bulanan * 12 * tahun;
+        const bersih = nilaiMajemuk(v.awal, v.bulanan, (v.imbal - v.biaya) / 100, tahun);
+        const tanpa = nilaiMajemuk(v.awal, v.bulanan, v.imbal / 100, tahun);
+        return `<p>Nilai akhir setelah biaya: <span class="angka">${rpBesar(bersih)}</span></p>` +
+          `<p>Total setoran: <span class="angka">${rpBesar(setor)}</span>. Hasil investasi: <span class="angka">${rpBesar(bersih - setor)}</span></p>` +
+          `<p>Biaya ${v.biaya.toLocaleString("id-ID")}% setahun memakan <span class="angka">${rpBesar(tanpa - bersih)}</span>, atau ${persen(tanpa > 0 ? (tanpa - bersih) / tanpa : NaN, 0)} dari hasil tanpa biaya.</p>`;
+      },
+    },
+    rasio: {
+      judul: "Kalkulator rasio keuangan",
+      isian: [["penjualan", "Penjualan (miliar Rp)", 2000, 10], ["laba", "Laba bersih (miliar Rp)", 200, 10], ["ekuitas", "Ekuitas (miliar Rp)", 1000, 10], ["utang", "Utang berbunga (miliar Rp)", 300, 10], ["harga", "Harga saham (Rp)", 1500, 50], ["saham", "Jumlah saham (juta lembar)", 2000, 100]],
+      hitung: v => {
+        const eps = v.laba * 1e9 / (v.saham * 1e6), bvps = v.ekuitas * 1e9 / (v.saham * 1e6);
+        return `<div class="tabel-rasio">` +
+          [["Margin bersih", persen(v.laba / v.penjualan)], ["ROE", persen(v.laba / v.ekuitas)], ["Utang terhadap ekuitas (DER)", kali(v.utang / v.ekuitas)],
+           ["Laba per saham", Number.isFinite(eps) ? rp(eps) : "–"], ["Nilai buku per saham", Number.isFinite(bvps) ? rp(bvps) : "–"],
+           ["PER", kali(v.harga / eps)], ["PBV", kali(v.harga / bvps)], ["Imbal hasil laba", persen(eps / v.harga)]]
+            .map(([a, b]) => `<p><span>${a}</span><span class="angka">${b}</span></p>`).join("") + `</div>`;
+      },
+    },
+    dcf: {
+      judul: "Kalkulator DCF dan margin keamanan",
+      isian: [["fcf", "Arus kas bebas tahun ini (miliar Rp)", 190, 10], ["g1", "Pertumbuhan tahap awal (%)", 12, 0.5], ["tahun", "Lama tahap awal (tahun)", 5, 1], ["gt", "Pertumbuhan jangka panjang (%)", 4, 0.5], ["r", "Tingkat diskonto (%)", 12, 0.5], ["kas", "Kas bersih, minus bila utang bersih (miliar Rp)", 100, 10], ["saham", "Jumlah saham (juta lembar)", 2000, 100], ["harga", "Harga pasar (Rp)", 1500, 50], ["mos", "Margin keamanan yang diminta (%)", 30, 5]],
+      hitung: v => {
+        const p = { fcf: v.fcf, g1: v.g1 / 100, tahun: Math.max(1, Math.round(v.tahun)), gt: v.gt / 100, r: v.r / 100, kas: v.kas, saham: v.saham };
+        const d = nilaiDcf(p);
+        if (!d || !(v.saham > 0)) return `<p><strong>Tingkat diskonto harus lebih besar dari pertumbuhan jangka panjang, dan jumlah saham harus lebih dari nol.</strong></p>`;
+        const batas = d.perSaham * (1 - v.mos / 100), selisih = 1 - v.harga / d.perSaham;
+        const kepekaan = [-2, 0, 2].map(dr => [-1, 0, 1].map(dg => { const x = nilaiDcf({ ...p, r: p.r + dr / 100, gt: p.gt + dg / 100 }); return x ? rp(x.perSaham) : "–"; }));
+        return `<p>Nilai intrinsik per saham: <span class="angka">${rp(d.perSaham)}</span> (nilai ekuitas ${rpBesar(d.ekuitas * 1e9)})</p>` +
+          `<p>Porsi dari nilai terminal: <span class="angka">${persen(d.pvTerminal / (d.pvProyeksi + d.pvTerminal), 0)}</span></p>` +
+          `<p>Harga beli maksimal dengan margin keamanan ${v.mos.toLocaleString("id-ID")}%: <span class="angka">${rp(batas)}</span></p>` +
+          `<p><strong>${v.harga <= batas ? "Harga pasar di bawah batas beli." : selisih > 0 ? `Harga pasar ${persen(selisih, 0)} di bawah nilai, tetapi belum memenuhi margin keamanan.` : `Harga pasar ${persen(-selisih, 0)} di atas nilai.`}</strong></p>` +
+          `<table class="kepekaan"><caption>Kepekaan nilai per saham</caption><thead><tr><th scope="col">Diskonto \\ pertumbuhan</th>${[-1, 0, 1].map(dg => `<th scope="col">${(v.gt + dg).toLocaleString("id-ID")}%</th>`).join("")}</tr></thead><tbody>` +
+          [-2, 0, 2].map((dr, a) => `<tr><th scope="row">${(v.r + dr).toLocaleString("id-ID")}%</th>${kepekaan[a].map((x, b) => `<td${a === 1 && b === 1 ? ' class="pusat"' : ""}>${x}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+      },
+    },
+  };
+
+  function bacaAlat(kotak) {
+    const nama = kotak.dataset.alat, v = {};
+    ALAT_BELAJAR[nama].isian.forEach(([k]) => { const x = parseFloat($(`[data-isian="${k}"]`, kotak).value); v[k] = Number.isFinite(x) ? x : 0; });
+    $(".keluaran", kotak).innerHTML = ALAT_BELAJAR[nama].hitung(v);
+  }
+
+  function htmlAlatBelajar(nama) {
+    const a = ALAT_BELAJAR[nama];
+    return `<div class="alat alat-belajar" data-alat="${nama}"><h3>${esc(a.judul)}</h3><div class="empat-isian">` +
+      a.isian.map(([k, label, awal, langkah]) => `<label>${esc(label)}<input type="number" inputmode="decimal" data-isian="${k}" value="${awal}" step="${langkah}"></label>`).join("") +
+      `</div><div class="keluaran" aria-live="polite"></div><p class="kecil">Angka awal adalah contoh fiktif PT Seduh Raya. Ubah sesuai perusahaan yang kamu teliti.</p></div>`;
+  }
+
+  function htmlSoal(m, qi) {
+    const q = m.soal[qi], dicoba = coba[m.id][qi], beres = dicoba.includes(q.benar);
+    let h = `<p class="kuis-soal" id="soal-${m.id}-${qi}">${qi + 1}. ${esc(q.tanya)}</p>` +
+      `<div class="kuis-pilihan" role="group" aria-labelledby="soal-${m.id}-${qi}">` + q.pilihan.map((p, pi) => {
+        const hasil = beres && pi === q.benar ? ' data-hasil="benar"' : dicoba.includes(pi) ? ' data-hasil="salah"' : "";
+        return `<button type="button" data-pilih="${pi}"${hasil}${beres || dicoba.includes(pi) ? " disabled" : ""}>${esc(p)}</button>`;
+      }).join("") + `</div>`;
+    if (beres) h += `<div class="kuis-umpan" tabindex="-1"><p><strong>Tepat.</strong> ${esc(q.alasan)}</p></div>`;
+    else if (dicoba.length) h += `<div class="kuis-umpan" tabindex="-1"><p><strong>Belum tepat.</strong> Coba pilihan lain.</p></div>`;
+    return h;
+  }
+
+  function htmlModul(i) {
+    const m = MODUL[i], bag = B_ID[m.bagian], jalur = jalurDari(m), daftar = modulJalur(jalur);
+    const sebelum = MODUL[i - 1], sesudah = MODUL[i + 1];
+    coba[m.id] ||= m.soal.map(() => []);
+    return `<p class="jejak"><a href="#/belajar">Belajar</a> · ${esc(jalur.nama)} · ${esc(bag.nama)} · Pelajaran ${daftar.indexOf(m) + 1} dari ${daftar.length}</p>` +
+      `<h1 tabindex="-1">${esc(m.judul)}</h1>` +
+      `<p class="jejak">${htmlLevel(bag.level)}</p>` +
+      `<p class="rujukan">Setara materi ${kodeRujukan(m).map(k => `<a class="chip" href="${esc(S_ID[k].url)}" target="_blank" rel="noopener" title="${esc(S_ID[k].nama)}">${esc(S_ID[k].singkat)}</a>`).join("")}</p>` +
+      `<p class="tujuan"><strong>Tujuan.</strong> ${esc(m.tujuan)}</p>` +
+      `<h2>Pokok bahasan</h2><ol class="poin">${m.poin.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` +
+      `<h2>Istilah kunci</h2><dl class="istilah">${m.istilah.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` +
+      `<div class="di-kafe"><h2>${esc(jalur.contoh)}</h2><p>${esc(m.kopi)}${/\d/.test(m.kopi) ? FIKTIF : ""}</p></div>` +
+      (m.alat ? htmlAlatBelajar(m.alat) : "") +
+      `<h2>Lihat di Jelajah</h2><p class="baris-tombol">${m.konsep.map(id => `<a class="tombol" href="#/${URUT[K_ID[id].t]}/${id}">${esc(K_ID[id].nama)}</a>`).join("")}</p>` +
+      `<h2>Latihan</h2><p class="kecil">Jawab semua soal dengan benar untuk menandai pelajaran ini selesai.</p>` +
+      m.soal.map((_, qi) => `<div class="latihan" data-soal="${qi}">${htmlSoal(m, qi)}</div>`).join("") +
+      `<p class="status-modul" id="status-modul" aria-live="polite">${selesai.has(m.id) ? "Pelajaran ini selesai." : ""}</p>` +
+      (jalur.id === "investor" ? `<p class="peringatan">Untuk belajar, bukan saran investasi.</p>` : "") +
+      `<nav class="nav-modul" aria-label="Pelajaran lain">` +
+      (sebelum ? `<a class="tombol" href="#/belajar/${sebelum.id}">Sebelumnya: ${esc(sebelum.judul)}</a>` : "") +
+      (sesudah ? `<a class="tombol utama" href="#/belajar/${sesudah.id}">Berikutnya: ${esc(sesudah.judul)}</a>` : `<a class="tombol utama" href="#/belajar">Kembali ke daftar pelajaran</a>`) +
+      `</nav>`;
+  }
+
+  function renderBelajar(i) {
+    modulAktif = i === undefined ? null : i;
+    const wadah = $("#isi-belajar");
+    wadah.innerHTML = modulAktif === null ? htmlDaftarBelajar() : htmlModul(modulAktif);
+    $$(".alat-belajar", wadah).forEach(bacaAlat);
+    $("#hal-belajar").scrollTop = 0;
+    // Pindah antarpelajaran tidak berganti tampilan, jadi fokus dipindah di sini.
+    if (tampilan() === "belajar") { $("h1", wadah).focus({ preventScroll: true }); perbaruiJudul(); }
+  }
+
+  $("#isi-belajar").addEventListener("input", e => {
+    const kotak = e.target.closest(".alat-belajar");
+    if (kotak) bacaAlat(kotak);
+  });
+
+  $("#isi-belajar").addEventListener("click", e => {
+    const lompat = e.target.closest("[data-lompat]");
+    if (lompat) {
+      const tujuan = document.getElementById(lompat.dataset.lompat);
+      tujuan.scrollIntoView({ behavior: tenang.matches ? "auto" : "smooth" });
+      $("h2", tujuan).focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest("#ulang-belajar")) {
+      selesai.clear();
+      simpanSelesai();
+      renderBelajar();
+      return;
+    }
+    const b = e.target.closest("[data-pilih]");
+    if (!b || modulAktif === null) return;
+    const m = MODUL[modulAktif], kotak = b.closest(".latihan"), qi = Number(kotak.dataset.soal);
+    coba[m.id][qi].push(Number(b.dataset.pilih));
+    kotak.innerHTML = htmlSoal(m, qi);
+    const beres = coba[m.id][qi].includes(m.soal[qi].benar);
+    (beres ? $(".kuis-umpan", kotak) : $("button:not([disabled])", kotak)).focus();
+    if (beres && !selesai.has(m.id) && m.soal.every((q, j) => coba[m.id][j].includes(q.benar))) {
+      selesai.add(m.id);
+      simpanSelesai();
+      $("#status-modul").textContent = MODUL[modulAktif + 1] ? "Pelajaran ini selesai. Lanjutkan ke pelajaran berikutnya." : "Semua pelajaran sudah kamu lewati. Selamat!";
+    }
+  });
+
+  /* =====================================================================
      17. Mulai
      ===================================================================== */
   periksaData();
@@ -1253,5 +1484,5 @@
   if (document.fonts) document.fonts.ready.then(aturLabel);
 
   // Untuk menguji dari console.
-  window.Jagat = { cariJalur, uraiRiak, periksaData, cicilanBulanan, labaPerGelas, anggaranRani };
+  window.Jagat = { cariJalur, uraiRiak, periksaData, cicilanBulanan, labaPerGelas, anggaranRani, nilaiMajemuk, nilaiDcf };
 })();
