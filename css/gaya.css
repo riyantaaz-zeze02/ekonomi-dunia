@@ -740,13 +740,26 @@ a.chip:hover { background: color-mix(in srgb, var(--utama) 12%, var(--kertas)); 
 .level-batang i:nth-child(3) { height: 12px; }
 .level[data-n="1"] i:nth-child(-n+1), .level[data-n="2"] i:nth-child(-n+2), .level[data-n="3"] i { background: var(--utama); }
 .chip-alat { border-color: var(--utama); color: var(--utama); }
+.alat-belajar .empat-isian { align-items: end; }
 .alat-belajar .keluaran { margin-top: 12px; }
+.alat-belajar h4 { margin: 16px 0 2px; font: 700 16px/1.3 var(--huruf-judul); font-stretch: 100%; }
+.tiga-laporan { display: grid; gap: 0 32px; margin-bottom: 12px; }
 .tabel-rasio { display: grid; gap: 0; max-width: 460px; }
 .tabel-rasio p { display: flex; justify-content: space-between; gap: 12px; margin: 0 !important; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--tinta) 20%, transparent); }
+.tabel-rasio .angka { text-align: right; white-space: nowrap; }
+.tabel-rasio .jumlah { border-bottom: 2px solid var(--tinta); font-weight: 700; }
+.tabel-rasio + p { margin-top: 12px; }
 .kepekaan { margin: 12px 0; border-collapse: collapse; font: 500 15px/1.3 var(--huruf-judul); font-stretch: 100%; font-variant-numeric: tabular-nums; }
 .kepekaan caption { text-align: left; margin-bottom: 6px; font-weight: 700; }
 .kepekaan th, .kepekaan td { padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--tinta) 30%, transparent); text-align: right; }
 .kepekaan td.pusat { background: var(--tinta); color: var(--kertas); font-weight: 700; }
+.kepekaan.kiri th:first-child { text-align: left; }
+.kepekaan.kiri td { white-space: nowrap; }
+.kepekaan.berjumlah tbody tr:last-child > * { border-top: 2px solid var(--tinta); font-weight: 700; }
+@media (max-width: 389px) {
+  .kepekaan { font-size: 13px; }
+  .kepekaan th, .kepekaan td { padding: 6px 5px; }
+}
 
 /* ---------- Desktop ---------- */
 @media (min-width: 900px) {
@@ -811,6 +824,8 @@ a.chip:hover { background: color-mix(in srgb, var(--utama) 12%, var(--kertas)); 
   .peta-kendali { overflow: auto; padding: 28px 28px 48px; border-left: 1px solid color-mix(in srgb, var(--tinta) 25%, transparent); }
   .halaman:has(.peta-tata) { overflow: hidden; }
   .halaman-isi { padding: 32px 24px 64px; }
+  .tiga-laporan { grid-template-columns: 1fr 1fr; }
+  .tiga-laporan > :nth-child(2) { grid-column: 2; grid-row: 1 / 3; }
   .cermin-baris { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 16px; align-items: start; }
   .cermin-baris .kepala { grid-column: 2; grid-row: 1; text-align: center; }
   .cermin-dua { display: contents; }

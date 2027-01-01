@@ -18,8 +18,9 @@ const SUMBER_BELAJAR = [
 ];
 
 const JALUR_BELAJAR = [
-  { id: "ekonomi", nama: "Jalur 1: Ekonomi", ket: "Cara kerja ekonomi dari pilihan satu orang sampai ekonomi dunia. Fondasi untuk jalur investor.", contoh: "Di kafe Rani" },
-  { id: "investor", nama: "Jalur 2: Investor nilai", ket: "Cara berpikir Benjamin Graham dan Warren Buffett, bertahap dari dasar sampai lanjut: membaca bisnis, menaksir nilai, dan mengelola portofolio. Untuk belajar, bukan saran investasi.", contoh: "Studi kasus PT Seduh Raya" },
+  { id: "ekonomi", nama: "Jalur 1: Ekonomi", ket: "Cara kerja ekonomi dari pilihan satu orang sampai ekonomi dunia. Fondasi untuk dua jalur berikutnya.", contoh: "Di kafe Rani" },
+  { id: "investor", nama: "Jalur 2: Investor nilai", ket: "Cara berpikir Benjamin Graham dan Warren Buffett, bertahap dari dasar sampai lanjut: membaca bisnis, menaksir nilai, dan mengelola portofolio. Untuk belajar, bukan saran investasi.", contoh: "Studi kasus PT Seduh Raya", peringatan: "Untuk belajar, bukan saran investasi." },
+  { id: "bisnis", nama: "Jalur 3: Membangun bisnis", ket: "Membangun dan membesarkan usaha sendiri: dari ide pertama, laporan keuangan, dan pajak, sampai menentukan harga saham untuk investor, ekspansi, dan IPO. Aturannya memakai aturan Indonesia.", contoh: "Di Kedai Rani", peringatan: "Untuk belajar, bukan nasihat hukum, pajak, atau investasi. Aturan bisa berubah, jadi cek sumber resminya sebelum mengambil keputusan." },
 ];
 
 const BAGIAN_BELAJAR = [

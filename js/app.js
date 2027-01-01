@@ -136,6 +136,7 @@
       if (!BAGIAN_BELAJAR.some(b => b.id === m.bagian)) salah.push(`MODUL "${m.id}": bagian "${m.bagian}" tidak dikenal`);
       m.rujukan.split(" ").forEach(k => { if (!SUMBER_BELAJAR.some(x => x.kode === k)) salah.push(`MODUL "${m.id}": rujukan "${k}" tidak ada di SUMBER_BELAJAR`); });
       m.konsep.forEach(id => ada(id, `MODUL "${m.id}"`));
+      (m.fakta || []).forEach(n => { if (!fakta(n)) salah.push(`MODUL "${m.id}": FAKTA "${n}" tidak ditemukan`); });
       m.soal.forEach((q, i) => { if (!(q.benar >= 0 && q.benar < q.pilihan.length)) salah.push(`MODUL "${m.id}" soal ${i + 1}: indeks benar di luar pilihan`); });
     });
     salah.forEach(s => console.error("Pemeriksaan data:", s));
@@ -1248,7 +1249,7 @@
   }
 
   /* =====================================================================
-     16b. Belajar: kurikulum pengantar ekonomi (materi di js/kurikulum.js)
+     16b. Belajar: jalur, pelajaran, dan kalkulator (materi di js/kurikulum*.js)
      ===================================================================== */
   const M_ID = Object.fromEntries(MODUL.map((m, i) => [m.id, i]));
   const S_ID = Object.fromEntries(SUMBER_BELAJAR.map(x => [x.kode, x]));
@@ -1290,12 +1291,12 @@
     });
     h += `<h2>Sumber kurikulum</h2><p class="kecil">Topik dan urutannya diambil dari silabus resmi dan tulisan asli berikut. Penjelasan, contoh, dan soal ditulis ulang dalam bahasa Indonesia.</p><ul class="daftar-sumber">` +
       SUMBER_BELAJAR.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nama)}</a><span>${esc(x.catatan)}</span></li>`).join("") + `</ul>` +
-      `<p class="peringatan">Untuk belajar, bukan saran investasi.</p>`;
+      `<p class="peringatan">Untuk belajar, bukan saran investasi, hukum, atau pajak.</p>`;
     if (selesai.size) h += `<p><button type="button" class="tombol" id="ulang-belajar">Hapus tanda selesai</button></p>`;
     return h;
   }
 
-  /* Kalkulator di pelajaran investor. Angka masukan dalam rupiah, miliar rupiah, atau persen. */
+  /* Kalkulator di pelajaran. Angka masukan dalam rupiah, juta atau miliar rupiah, atau persen. */
   const rpBesar = n => {
     const t = Math.abs(n), tanda = n < 0 ? "−" : "";
     const f = (x, s) => `${tanda}Rp${x.toLocaleString("id-ID", { maximumFractionDigits: x < 10 ? 2 : 1 })} ${s}`;
@@ -1321,6 +1322,90 @@
     return { pvProyeksi, pvTerminal, ekuitas, perSaham: ekuitas * 1e9 / (saham * 1e6) };
   }
 
+  /* Hitungan untuk kalkulator di pelajaran bisnis. Persen sudah berupa pecahan. */
+  function titikImpas({ harga, variabel, tetap, jual }) {
+    const margin = harga - variabel;
+    return { margin, unit: margin > 0 ? tetap / margin : Infinity, laba: margin * jual - tetap };
+  }
+
+  function untungPelanggan({ belanja, baru, bayar, margin, henti }) {
+    const cac = belanja / baru, perBulan = bayar * margin, ltv = perBulan / henti;
+    return { cac, ltv, rasio: ltv / cac, balik: cac / perBulan, lama: 1 / henti };
+  }
+
+  function tigaLaporan(v) {
+    const kotor = v.jual - v.hpp, operasi = kotor - v.beban - v.susut, bersih = operasi - v.bunga - v.pajak;
+    const kasOperasi = bersih + v.susut - v.piutang - v.stok + v.dagang;
+    const tambahKas = kasOperasi - v.mesin + v.pinjam - v.ambil;
+    return {
+      kotor, operasi, bersih, kasOperasi, tambahKas, kasAkhir: v.kasAwal + tambahKas,
+      aset: tambahKas + v.piutang + v.stok + v.mesin - v.susut, utang: v.dagang + v.pinjam, modal: bersih - v.ambil,
+    };
+  }
+
+  function napasUsaha({ kas, masuk, keluar, stok, piutang, dagang }) {
+    const bakar = keluar - masuk, siklus = stok + piutang - dagang;
+    return { bakar, napas: bakar > 0 ? kas / bakar : Infinity, siklus, tertahan: masuk / 30 * siklus };
+  }
+
+  function pajakUsaha(omzet, laba) { // null berarti PPh final tidak tersedia
+    const a = ATURAN_USAHA, final = omzet <= a.batasFinal;
+    const separuh = final ? 1 : omzet <= a.batasFasilitas ? a.batasFinal / omzet : 0; // bagian laba yang kena separuh tarif
+    return {
+      pribadi: final ? Math.max(0, omzet - a.bebasPribadi) * a.tarifFinal : null,
+      perorangan: final ? omzet * a.tarifFinal : null,
+      badan: Math.max(0, laba) * a.tarifBadan * (1 - separuh / 2),
+    };
+  }
+
+  function nilaiPrivat(v) {
+    return {
+      aset: v.aset,
+      kelipatan: v.ebitda * v.kelipatan * (1 - v.diskon) - v.utang,
+      ventura: v.labaKeluar * v.per / Math.pow(1 + v.imbal, v.tahun) - v.uang,
+    };
+  }
+
+  // Jatah opsi dibuat sebelum uang masuk, jadi yang menanggungnya pemilik lama, bukan investor baru.
+  function rondeInvestasi({ pra, saham, uang, opsi }) {
+    const pasca = pra + uang, porsi = uang / pasca, total = saham / (1 - porsi - opsi);
+    return { pasca, porsi, total, harga: pasca / total, baru: total * porsi, jatah: total * opsi };
+  }
+
+  const arusCabang = ({ kas, pindah, awal, umur, sisa }) =>
+    Array.from({ length: umur }, (_, i) => kas * (1 - pindah) * (i ? 1 : awal) + (i === umur - 1 ? sisa : 0));
+  const npv = (r, modal, arus) => arus.reduce((n, a, i) => n + a / Math.pow(1 + r, i + 1), -modal);
+  function irr(modal, arus) { // null bila tidak ada jawaban antara -99% dan 1.000%
+    let a = -0.99, b = 10;
+    if (npv(a, modal, arus) < 0 || npv(b, modal, arus) > 0) return null;
+    for (let i = 0; i < 80; i++) { const t = (a + b) / 2; if (npv(t, modal, arus) > 0) a = t; else b = t; }
+    return (a + b) / 2;
+  }
+  function balikModal(modal, arus) { // tahun; Infinity bila tidak pernah kembali
+    for (let i = 0; i < arus.length; i++) { if (arus[i] > 0 && arus[i] >= modal) return i + Math.max(0, modal) / arus[i]; modal -= arus[i]; }
+    return Infinity;
+  }
+
+  function hitungIpo({ laba, per, diskon, lama, baru, biaya }) {
+    const nilai = laba * per * (1 - diskon), harga = nilai / lama, dana = harga * baru, kap = harga * (lama + baru);
+    const f = ATURAN_USAHA.freeFloat;
+    return {
+      nilai, harga, dana, bersih: dana * (1 - biaya), kap, perSesudah: kap / laba,
+      publik: baru / (lama + baru), minimal: f.porsi[kap < f.kecil ? 0 : kap <= f.besar ? 1 : 2],
+    };
+  }
+
+  // Daftar label dan angka; unsur ketiga menandai baris jumlah.
+  const htmlBaris = daftar => `<div class="tabel-rasio">${daftar.map(([a, b, jumlah]) => `<p${jumlah ? ' class="jumlah"' : ""}><span>${a}</span><span class="angka">${b}</span></p>`).join("")}</div>`;
+  // Tabel dengan kolom pertama sebagai judul baris; "berjumlah" menebalkan baris terakhir.
+  const htmlTabel = (judul, kepala, baris, berjumlah) => `<table class="kepekaan kiri${berjumlah ? " berjumlah" : ""}"><caption>${judul}</caption><thead><tr>${kepala.map(k => `<th scope="col">${k}</th>`).join("")}</tr></thead><tbody>` +
+    baris.map(([a, ...sel]) => `<tr><th scope="row">${a}</th>${sel.map(x => `<td>${x}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+  const juta = x => rpBesar(x * 1e6);
+  const angka = (x, d = 1) => x.toLocaleString("id-ID", { maximumFractionDigits: d });
+  const PERLU_ISI = `<p><strong>Isi semua angka utama dengan nilai lebih dari nol.</strong></p>`;
+  const CATATAN_KEDAI = "Angka awal adalah contoh fiktif Kedai Rani. Ubah sesuai usahamu.";
+
+  // "catatan" boleh kosong; bawaannya ada di htmlAlatBelajar.
   const ALAT_BELAJAR = {
     majemuk: {
       judul: "Kalkulator bunga majemuk",
@@ -1340,11 +1425,11 @@
       isian: [["penjualan", "Penjualan (miliar Rp)", 2000, 10], ["laba", "Laba bersih (miliar Rp)", 200, 10], ["ekuitas", "Ekuitas (miliar Rp)", 1000, 10], ["utang", "Utang berbunga (miliar Rp)", 300, 10], ["harga", "Harga saham (Rp)", 1500, 50], ["saham", "Jumlah saham (juta lembar)", 2000, 100]],
       hitung: v => {
         const eps = v.laba * 1e9 / (v.saham * 1e6), bvps = v.ekuitas * 1e9 / (v.saham * 1e6);
-        return `<div class="tabel-rasio">` +
-          [["Margin bersih", persen(v.laba / v.penjualan)], ["ROE", persen(v.laba / v.ekuitas)], ["Utang terhadap ekuitas (DER)", kali(v.utang / v.ekuitas)],
-           ["Laba per saham", Number.isFinite(eps) ? rp(eps) : "–"], ["Nilai buku per saham", Number.isFinite(bvps) ? rp(bvps) : "–"],
-           ["PER", kali(v.harga / eps)], ["PBV", kali(v.harga / bvps)], ["Imbal hasil laba", persen(eps / v.harga)]]
-            .map(([a, b]) => `<p><span>${a}</span><span class="angka">${b}</span></p>`).join("") + `</div>`;
+        return htmlBaris([
+          ["Margin bersih", persen(v.laba / v.penjualan)], ["ROE", persen(v.laba / v.ekuitas)], ["Utang terhadap ekuitas (DER)", kali(v.utang / v.ekuitas)],
+          ["Laba per saham", Number.isFinite(eps) ? rp(eps) : "–"], ["Nilai buku per saham", Number.isFinite(bvps) ? rp(bvps) : "–"],
+          ["PER", kali(v.harga / eps)], ["PBV", kali(v.harga / bvps)], ["Imbal hasil laba", persen(eps / v.harga)],
+        ]);
       },
     },
     dcf: {
@@ -1364,6 +1449,173 @@
           [-2, 0, 2].map((dr, a) => `<tr><th scope="row">${(v.r + dr).toLocaleString("id-ID")}%</th>${kepekaan[a].map((x, b) => `<td${a === 1 && b === 1 ? ' class="pusat"' : ""}>${x}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
       },
     },
+    impas: {
+      judul: "Kalkulator titik impas",
+      isian: [["harga", "Harga jual per unit (Rp)", 20000, 500], ["variabel", "Biaya variabel per unit (Rp)", 8000, 500], ["tetap", "Biaya tetap per bulan (Rp)", 24000000, 500000], ["jual", "Terjual per bulan (unit)", 3000, 50]],
+      catatan: CATATAN_KEDAI,
+      hitung: v => {
+        const d = titikImpas(v);
+        if (!(d.margin > 0)) return `<p><strong>Harga harus lebih besar dari biaya variabel. Dengan angka ini, setiap unit yang terjual menambah rugi.</strong></p>`;
+        const unit = Math.ceil(d.unit - 1e-9);
+        return htmlBaris([
+          ["Margin kontribusi per unit", `${rp(d.margin)} (${persen(d.margin / v.harga, 0)})`],
+          ["Titik impas per bulan", `${ribuan(unit)} unit`],
+          ["Titik impas per hari, buka 30 hari", `${ribuan(Math.ceil(unit / 30))} unit`],
+          ["Omzet di titik impas", rpBesar(unit * v.harga)],
+          ["Laba per bulan", rpBesar(d.laba), true],
+          ["Laba bila harga naik 10%", rpBesar(titikImpas({ ...v, harga: v.harga * 1.1 }).laba)],
+          ["Laba bila penjualan naik 10%", rpBesar(titikImpas({ ...v, jual: v.jual * 1.1 }).laba)],
+        ]) + `<p><strong>${d.laba < 0 ? `Kurang ${ribuan(unit - v.jual)} unit sebulan untuk impas.` : `Penjualan boleh turun ${persen(1 - d.unit / v.jual, 0)} sebelum usaha merugi.`}</strong></p>`;
+      },
+    },
+    unit: {
+      judul: "Kalkulator untung per pelanggan",
+      isian: [["belanja", "Belanja pemasaran dan penjualan (Rp)", 20000000, 500000], ["baru", "Pelanggan baru dari belanja itu", 10, 1], ["bayar", "Bayaran per pelanggan per bulan (Rp)", 500000, 10000], ["margin", "Margin kotor (%)", 80, 1], ["henti", "Pelanggan yang berhenti per bulan (%)", 5, 0.5]],
+      catatan: "Angka awal adalah contoh fiktif usaha data Budi. Ubah sesuai usahamu.",
+      hitung: v => {
+        if (!(v.belanja > 0 && v.baru > 0 && v.bayar > 0 && v.margin > 0 && v.henti > 0)) return PERLU_ISI;
+        const d = untungPelanggan({ ...v, margin: v.margin / 100, henti: v.henti / 100 });
+        return htmlBaris([
+          ["Biaya mendapat satu pelanggan (CAC)", rpBesar(d.cac)],
+          ["Rata-rata lama berlangganan", `${angka(d.lama)} bulan`],
+          ["Margin selama berlangganan (LTV)", rpBesar(d.ltv)],
+          ["LTV dibanding CAC", kali(d.rasio), true],
+          ["CAC kembali dalam", `${angka(d.balik)} bulan`],
+        ]) + `<p><strong>${d.rasio < 1 ? "Setiap pelanggan baru menambah rugi. Perbaiki harga, margin, atau angka berhenti sebelum menambah iklan."
+          : d.rasio >= 3 && d.balik <= 12 ? "Memenuhi patokan umum: LTV paling sedikit tiga kali CAC, dan CAC kembali dalam setahun."
+          : "Untung, tetapi belum memenuhi patokan umum: LTV tiga kali CAC, dan CAC kembali dalam setahun."}</strong></p>`;
+      },
+    },
+    laporan: {
+      judul: "Kalkulator tiga laporan keuangan",
+      isian: [["jual", "Penjualan (juta Rp)", 720, 10], ["hpp", "Harga pokok penjualan (juta Rp)", 288, 10], ["beban", "Beban usaha tunai (juta Rp)", 264, 10], ["susut", "Penyusutan (juta Rp)", 24, 1], ["bunga", "Bunga pinjaman (juta Rp)", 12, 1], ["pajak", "Pajak penghasilan (juta Rp)", 1.1, 0.1],
+        ["piutang", "Kenaikan piutang (juta Rp)", 30, 5], ["stok", "Kenaikan stok (juta Rp)", 10, 5], ["dagang", "Kenaikan utang dagang (juta Rp)", 8, 1], ["mesin", "Beli mesin dan aset tetap (juta Rp)", 80, 5], ["pinjam", "Pinjaman baru dikurangi cicilan pokok (juta Rp)", 50, 5], ["ambil", "Diambil pemilik (juta Rp)", 60, 5], ["kasAwal", "Kas awal tahun (juta Rp)", 40, 5]],
+      catatan: CATATAN_KEDAI,
+      hitung: v => {
+        const d = tigaLaporan(v);
+        return `<div class="tiga-laporan"><div><h4>Laba rugi</h4>` + htmlBaris([
+          ["Penjualan", juta(v.jual)], ["Harga pokok penjualan", juta(-v.hpp)], ["Laba kotor", juta(d.kotor), true],
+          ["Beban usaha", juta(-v.beban)], ["Penyusutan", juta(-v.susut)], ["Laba operasi", juta(d.operasi), true],
+          ["Bunga", juta(-v.bunga)], ["Pajak", juta(-v.pajak)], ["Laba bersih", juta(d.bersih), true],
+        ]) + `</div><div><h4>Arus kas</h4>` + htmlBaris([
+          ["Laba bersih", juta(d.bersih)], ["Penyusutan, tidak keluar uang", juta(v.susut)], ["Kenaikan piutang", juta(-v.piutang)], ["Kenaikan stok", juta(-v.stok)], ["Kenaikan utang dagang", juta(v.dagang)], ["Kas dari operasi", juta(d.kasOperasi), true],
+          ["Investasi: beli aset tetap", juta(-v.mesin)], ["Pendanaan: pinjaman baru", juta(v.pinjam)], ["Pendanaan: diambil pemilik", juta(-v.ambil)], ["Perubahan kas", juta(d.tambahKas), true], ["Kas akhir tahun", juta(d.kasAkhir)],
+        ]) + `</div><div><h4>Neraca: perubahan setahun</h4>` + htmlBaris([
+          ["Kas", juta(d.tambahKas)], ["Piutang", juta(v.piutang)], ["Stok", juta(v.stok)], ["Aset tetap setelah penyusutan", juta(v.mesin - v.susut)], ["Aset", juta(d.aset), true],
+          ["Utang dagang dan pinjaman", juta(d.utang)], ["Laba yang ditahan", juta(d.modal)], ["Utang dan modal", juta(d.utang + d.modal), true],
+        ]) + `</div></div><p><strong>${d.bersih > 0 && d.tambahKas < 0 ? "Usaha ini untung, tetapi kasnya berkurang."
+          : d.bersih < 0 && d.tambahKas > 0 ? "Usaha ini rugi, tetapi kasnya bertambah. Periksa dari mana uangnya."
+          : d.tambahKas >= 0 && d.tambahKas < d.bersih ? `Dari laba bersih ${juta(d.bersih)}, hanya ${juta(d.tambahKas)} yang menjadi tambahan kas.`
+          : `Laba bersih ${juta(d.bersih)}, dan kas berubah ${juta(d.tambahKas)}.`}` +
+          `${d.kasAkhir < 0 ? " Kas akhirnya di bawah nol: butuh dana tambahan sebelum akhir tahun." : ""}</strong></p>`;
+      },
+    },
+    kas: {
+      judul: "Kalkulator napas usaha dan siklus kas",
+      isian: [["kas", "Kas sekarang (juta Rp)", 120, 10], ["masuk", "Uang masuk per bulan (juta Rp)", 60, 5], ["keluar", "Uang keluar per bulan (juta Rp)", 75, 5], ["stok", "Lama stok tersimpan (hari)", 10, 1], ["piutang", "Lama menagih pelanggan (hari)", 45, 5], ["dagang", "Tempo bayar ke pemasok (hari)", 15, 5]],
+      catatan: CATATAN_KEDAI,
+      hitung: v => {
+        const d = napasUsaha(v);
+        return htmlBaris([
+          [d.bakar > 0 ? "Kas terbakar per bulan" : "Kas bertambah per bulan", juta(Math.abs(d.bakar))],
+          ["Napas usaha", d.bakar > 0 ? `${angka(d.napas)} bulan` : "tidak terbatas", true],
+          ["Siklus kas", `${angka(d.siklus)} hari`],
+          [d.siklus >= 0 ? "Uang yang tertahan, taksiran kasar" : "Uang pemasok yang bisa dipakai dulu", juta(Math.abs(d.tertahan))],
+          ["Kas yang lepas bila tagihan 10 hari lebih cepat", juta(v.masuk / 3)],
+        ]) + `<p><strong>${d.bakar <= 0 ? "Usaha ini hidup dari kasnya sendiri." : d.napas <= 6 ? "Napas tinggal enam bulan atau kurang: potong pengeluaran dan cari dana sekarang." : "Masih ada waktu. Mulai mencari dana sebelum napas tinggal enam bulan."}</strong></p>`;
+      },
+    },
+    pajak: {
+      judul: "Kalkulator pajak penghasilan usaha",
+      isian: [["omzet", "Omzet setahun (juta Rp)", 3000, 50], ["laba", "Laba kena pajak setahun (juta Rp)", 600, 10]],
+      catatan: "Taksiran untuk belajar dengan aturan yang berlaku Januari 2027. Belum termasuk pajak dividen dan gaji, PPN, dan pajak daerah. Angka awal adalah contoh fiktif.",
+      hitung: v => {
+        if (!(v.omzet > 0)) return PERLU_ISI;
+        const d = pajakUsaha(v.omzet * 1e6, v.laba * 1e6), a = ATURAN_USAHA;
+        const isi = x => x === null ? ["tidak berlaku", "–"] : [rpBesar(x), v.laba > 0 ? persen(x / (v.laba * 1e6)) : "–"];
+        const seimbang = persen(a.tarifFinal / (a.tarifBadan / 2)), margin = persen(v.laba / v.omzet);
+        return htmlTabel("Pajak penghasilan setahun menurut bentuk usaha", ["Bentuk usaha", "Pajak", "Dari laba"], [
+          ["Orang pribadi, PPh final", ...isi(d.pribadi)],
+          ["PT Perorangan atau koperasi, PPh final", ...isi(d.perorangan)],
+          ["PT biasa atau CV, tarif umum", ...isi(d.badan)],
+        ]) + `<p><strong>${d.pribadi === null ? `Omzet di atas ${rpBesar(a.batasFinal)}: PPh final tidak berlaku lagi, dan usaha wajib menjadi PKP.`
+          : v.laba <= 0 ? "Usaha yang rugi tetap membayar PPh final, sedangkan tarif umum tidak memungut apa-apa."
+          : d.perorangan <= d.badan ? `Margin labanya ${margin}. Di atas ${seimbang}, PPh final lebih ringan daripada tarif umum.`
+          : `Margin labanya ${margin}. Di bawah ${seimbang}, tarif umum lebih ringan daripada PPh final.`}</strong></p>`;
+      },
+    },
+    nilai: {
+      judul: "Kalkulator nilai perusahaan privat",
+      isian: [["aset", "Nilai wajar aset dikurangi semua utang (juta Rp)", 3000, 100], ["ebitda", "EBITDA setahun (juta Rp)", 1500, 50], ["kelipatan", "Kelipatan EBITDA perusahaan sejenis", 8, 0.5], ["diskon", "Potongan karena saham sulit dijual (%)", 25, 5], ["utang", "Utang bersih (juta Rp)", 1000, 100],
+        ["labaKeluar", "Laba bersih saat investor keluar (juta Rp)", 6000, 500], ["per", "PER saat investor keluar", 12, 1], ["tahun", "Lama sampai investor keluar (tahun)", 5, 1], ["imbal", "Imbal hasil yang diminta per tahun (%)", 50, 5], ["uang", "Uang yang disetor investor (juta Rp)", 2000, 100]],
+      catatan: CATATAN_KEDAI,
+      hitung: v => {
+        const d = nilaiPrivat({ ...v, diskon: v.diskon / 100, imbal: v.imbal / 100 });
+        const urut = [d.aset, d.kelipatan, d.ventura].sort((a, b) => a - b);
+        return htmlBaris([
+          ["Cara aset", juta(d.aset)],
+          ["Cara kelipatan EBITDA", juta(d.kelipatan)],
+          ["Cara modal ventura, sebelum uang masuk", juta(d.ventura)],
+        ]) + `<p>Dengan imbal hasil ${angka(v.imbal)}% setahun selama ${angka(v.tahun)} tahun, investor ingin uangnya menjadi ${kali(Math.pow(1 + v.imbal / 100, v.tahun))} lipat.</p>` +
+          `<p><strong>${urut[0] < 0 ? "Ada cara yang hasilnya di bawah nol: utang atau tuntutan investor lebih besar dari nilai usahanya." : `Rentangnya ${juta(urut[0])} sampai ${juta(urut[2])}. Pakai sebagai bahan tawar-menawar, bukan jawaban tunggal.`}</strong></p>`;
+      },
+    },
+    ronde: {
+      judul: "Kalkulator harga saham dan dilusi",
+      isian: [["pra", "Nilai sebelum uang masuk (juta Rp)", 8000, 100], ["saham", "Jumlah saham sekarang (lembar)", 800000, 10000], ["uang", "Uang investor (juta Rp)", 2000, 100], ["opsi", "Jatah opsi karyawan sesudah ronde (%)", 0, 1]],
+      catatan: CATATAN_KEDAI,
+      hitung: v => {
+        if (!(v.pra > 0 && v.saham > 0 && v.uang > 0)) return PERLU_ISI;
+        const d = rondeInvestasi({ ...v, opsi: v.opsi / 100 });
+        if (v.opsi < 0 || d.porsi + v.opsi / 100 >= 1) return `<p><strong>Porsi investor dan jatah opsi harus kurang dari 100%.</strong></p>`;
+        const baris = [["Pemilik lama", v.saham], ["Investor baru", d.baru]];
+        if (v.opsi > 0) baris.push(["Opsi karyawan", d.jatah]);
+        baris.push(["Jumlah", d.total]);
+        return htmlBaris([
+          ["Harga per saham", rp(d.harga * 1e6), true],
+          ["Saham baru untuk investor", `${ribuan(d.baru)} lembar`],
+          ["Nilai setelah uang masuk", juta(d.pasca)],
+        ]) + htmlTabel("Tabel kepemilikan sesudah ronde", ["Pemilik", "Saham", "Porsi", "Nilai"], baris.map(([nama, n]) => [nama, ribuan(n), persen(n / d.total), juta(n * d.harga)]), true) +
+          (v.uang < v.pra ? `<p>Bandingkan: bila ${juta(v.uang)} itu dipakai membeli saham milik pemilik lama, investor mendapat ${persen(v.uang / v.pra)}, tidak ada saham baru, dan kas perusahaan tidak bertambah.</p>` : "");
+      },
+    },
+    ekspansi: {
+      judul: "Kalkulator kelayakan cabang baru",
+      isian: [["modal", "Modal membuka cabang (juta Rp)", 300, 10], ["kas", "Kas bersih per tahun saat ramai (juta Rp)", 120, 5], ["pindah", "Pindahan dari cabang lama (%)", 10, 5], ["awal", "Hasil tahun pertama dibanding saat ramai (%)", 50, 5], ["umur", "Lama sewa (tahun)", 5, 1], ["sisa", "Nilai sisa di akhir sewa (juta Rp)", 50, 10], ["r", "Tingkat diskonto (%)", 15, 1]],
+      catatan: CATATAN_KEDAI,
+      hitung: v => {
+        if (!(v.modal > 0 && v.kas > 0 && v.r > -100)) return PERLU_ISI;
+        const p = { kas: v.kas, pindah: v.pindah / 100, awal: v.awal / 100, umur: Math.min(50, Math.max(1, Math.round(v.umur))), sisa: v.sisa };
+        const r = v.r / 100, arus = arusCabang(p), nilai = npv(r, v.modal, arus), balik = balikModal(v.modal, arus), hasil = irr(v.modal, arus);
+        // Pindahan dari cabang lama yang membuat NPV tepat nol.
+        const batas = 1 - (v.modal - v.sisa / Math.pow(1 + r, p.umur)) / npv(r, 0, arusCabang({ ...p, pindah: 0, sisa: 0 }));
+        return htmlBaris([
+          ["Tambahan kas per tahun saat ramai", juta(p.kas * (1 - p.pindah))],
+          ["Balik modal", Number.isFinite(balik) ? `${angka(balik)} tahun` : "tidak kembali selama sewa"],
+          ["Imbal hasil tahunan (IRR)", hasil === null ? "–" : persen(hasil)],
+          ["Nilai sekarang bersih (NPV)", juta(nilai), true],
+        ]) + `<p><strong>${nilai > 0 ? "Layak dengan angka ini." : "Belum layak dengan angka ini."}${batas > 0 && batas < 1 ? ` NPV menjadi nol bila pindahan dari cabang lama mencapai ${persen(batas, 0)}.` : batas <= 0 ? " Tanpa pindahan pun hasilnya belum menutup modal." : ""}</strong></p>`;
+      },
+    },
+    ipo: {
+      judul: "Kalkulator harga IPO",
+      isian: [["laba", "Laba bersih setahun (miliar Rp)", 20, 1], ["per", "PER perusahaan sejenis", 20, 1], ["diskon", "Diskon IPO (%)", 20, 5], ["lama", "Jumlah saham lama (juta lembar)", 800, 50], ["baru", "Saham baru yang dijual (juta lembar)", 300, 10], ["biaya", "Biaya IPO (% dari dana)", 5, 0.5]],
+      catatan: "Angka awal adalah contoh fiktif Kedai Rani di tahun ke-12. Di dunia nyata, harga akhirnya ditentukan minat investor saat bookbuilding.",
+      hitung: v => {
+        if (!(v.laba > 0 && v.per > 0 && v.lama > 0 && v.baru > 0 && v.diskon < 100)) return PERLU_ISI;
+        const d = hitungIpo({ laba: v.laba * 1e9, per: v.per, diskon: v.diskon / 100, lama: v.lama * 1e6, baru: v.baru * 1e6, biaya: v.biaya / 100 });
+        return htmlBaris([
+          ["Nilai sebelum dana masuk", rpBesar(d.nilai)],
+          ["Harga penawaran per saham", rp(d.harga), true],
+          ["Dana dari publik", rpBesar(d.dana)],
+          ["Dana bersih setelah biaya", rpBesar(d.bersih)],
+          ["Kapitalisasi saat dicatat", rpBesar(d.kap)],
+          ["PER di harga penawaran", kali(d.perSesudah)],
+          ["Porsi publik", persen(d.publik)],
+        ]) + `<p><strong>${d.publik >= d.minimal ? `Porsi publik memenuhi batas minimal BEI, yaitu ${persen(d.minimal, 0)} untuk kapitalisasi ini.`
+          : `Porsi publik belum memenuhi batas minimal BEI, yaitu ${persen(d.minimal, 0)} untuk kapitalisasi ini. Dengan saham lama yang sama, perlu sekitar ${ribuan(Math.ceil(v.lama * d.minimal / (1 - d.minimal)))} juta saham baru.`}</strong></p>`;
+      },
+    },
   };
 
   function bacaAlat(kotak) {
@@ -1376,7 +1628,7 @@
     const a = ALAT_BELAJAR[nama];
     return `<div class="alat alat-belajar" data-alat="${nama}"><h3>${esc(a.judul)}</h3><div class="empat-isian">` +
       a.isian.map(([k, label, awal, langkah]) => `<label>${esc(label)}<input type="number" inputmode="decimal" data-isian="${k}" value="${awal}" step="${langkah}"></label>`).join("") +
-      `</div><div class="keluaran" aria-live="polite"></div><p class="kecil">Angka awal adalah contoh fiktif PT Seduh Raya. Ubah sesuai perusahaan yang kamu teliti.</p></div>`;
+      `</div><div class="keluaran" aria-live="polite"></div><p class="kecil">${esc(a.catatan || "Angka awal adalah contoh fiktif PT Seduh Raya. Ubah sesuai perusahaan yang kamu teliti.")}</p></div>`;
   }
 
   function htmlSoal(m, qi) {
@@ -1404,11 +1656,12 @@
       `<h2>Istilah kunci</h2><dl class="istilah">${m.istilah.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` +
       `<div class="di-kafe"><h2>${esc(jalur.contoh)}</h2><p>${esc(m.kopi)}${/\d/.test(m.kopi) ? FIKTIF : ""}</p></div>` +
       (m.alat ? htmlAlatBelajar(m.alat) : "") +
+      (m.fakta ? `<h2>Angka dan aturan nyata</h2>${m.fakta.map(n => htmlFakta(fakta(n))).join("")}` : "") +
       `<h2>Lihat di Jelajah</h2><p class="baris-tombol">${m.konsep.map(id => `<a class="tombol" href="#/${URUT[K_ID[id].t]}/${id}">${esc(K_ID[id].nama)}</a>`).join("")}</p>` +
       `<h2>Latihan</h2><p class="kecil">Jawab semua soal dengan benar untuk menandai pelajaran ini selesai.</p>` +
       m.soal.map((_, qi) => `<div class="latihan" data-soal="${qi}">${htmlSoal(m, qi)}</div>`).join("") +
       `<p class="status-modul" id="status-modul" aria-live="polite">${selesai.has(m.id) ? "Pelajaran ini selesai." : ""}</p>` +
-      (jalur.id === "investor" ? `<p class="peringatan">Untuk belajar, bukan saran investasi.</p>` : "") +
+      (jalur.peringatan ? `<p class="peringatan">${esc(jalur.peringatan)}</p>` : "") +
       `<nav class="nav-modul" aria-label="Pelajaran lain">` +
       (sebelum ? `<a class="tombol" href="#/belajar/${sebelum.id}">Sebelumnya: ${esc(sebelum.judul)}</a>` : "") +
       (sesudah ? `<a class="tombol utama" href="#/belajar/${sesudah.id}">Berikutnya: ${esc(sesudah.judul)}</a>` : `<a class="tombol utama" href="#/belajar">Kembali ke daftar pelajaran</a>`) +
@@ -1484,5 +1737,6 @@
   if (document.fonts) document.fonts.ready.then(aturLabel);
 
   // Untuk menguji dari console.
-  window.Jagat = { cariJalur, uraiRiak, periksaData, cicilanBulanan, labaPerGelas, anggaranRani, nilaiMajemuk, nilaiDcf };
+  window.Jagat = { cariJalur, uraiRiak, periksaData, cicilanBulanan, labaPerGelas, anggaranRani, nilaiMajemuk, nilaiDcf,
+    titikImpas, untungPelanggan, tigaLaporan, napasUsaha, pajakUsaha, nilaiPrivat, rondeInvestasi, arusCabang, npv, irr, balikModal, hitungIpo };
 })();
