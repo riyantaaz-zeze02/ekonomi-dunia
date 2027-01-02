@@ -213,11 +213,11 @@ BI-Rate|6,25%, naik dari 4,75% pada Desember 2025|16 Desember 2026|CNA Indonesia
 Bunga The Fed|4,00% sampai 4,25%|9 Desember 2026|Advisor Perspectives|https://www.advisorperspectives.com/dshort/updates/2026/12/09/feds-interest-rate-decision-december-9-2026
 Kurs acuan JISDOR|Rp18.442 per dolar AS|23 Desember 2026|Bank Indonesia|https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/default.aspx
 Harga minyak|rata-rata US$96 per barel|proyeksi 2026|IMF|https://www.imf.org/-/media/files/publications/weo/2026/october/english/ch1.pdf
-Pajak penghasilan badan|tarif umum 22%|berlaku 2026|Direktorat Jenderal Pajak|https://pajak.go.id/id/artikel/badan-usaha-justru-tidak-terbebani-dengan-pp-202026-ini-penjelasannya
+Pajak penghasilan badan|tarif umum 22%|berlaku 2026|DDTCNews|https://news.ddtc.co.id/berita/nasional/1820052/bukan-pph-final-umkm-pt-dan-cv-masih-bisa-pakai-tarif-pph-11
 Pajak restoran (PBJT)|10% di Jakarta|2026|DDTCNews|https://news.ddtc.co.id/berita/daerah/1823677/siapa-yang-bayar-pajak-restoran-pemprov-dki-beri-penjelasan
-PPh final UMKM|0,5% dari omzet|orang pribadi, PT Perorangan, dan koperasi beromzet sampai Rp4,8 miliar setahun; PP 20/2026|Direktorat Jenderal Pajak|https://www.pajak.go.id/id/siaran-pers/pph-final-umkm-tetap-05-persen-djp-perkuat-ketepatan-sasaran
+PPh final UMKM|0,5% dari omzet|orang pribadi, PT Perorangan, dan koperasi beromzet sampai Rp4,8 miliar setahun; koperasi baru paling lama empat tahun pajak; PP 20/2026|Direktorat Jenderal Pajak|https://www.pajak.go.id/id/siaran-pers/pph-final-umkm-tetap-05-persen-djp-perkuat-ketepatan-sasaran
 Omzet bebas PPh final|sampai Rp500 juta setahun|khusus orang pribadi; PP 20/2026|Kementerian UMKM|https://umkm.go.id/news/hrbsepuznsigv7yhhguv7j0j
-PPh badan usaha kecil|11%, separuh dari 22%|atas laba dari bagian omzet sampai Rp4,8 miliar, bila omzet setahun tidak lebih dari Rp50 miliar; Pasal 31E UU PPh|Direktorat Jenderal Pajak|https://pajak.go.id/id/artikel/badan-usaha-justru-tidak-terbebani-dengan-pp-202026-ini-penjelasannya
+PPh badan usaha kecil|11%, separuh dari 22%|atas laba dari bagian omzet sampai Rp4,8 miliar, bila omzet setahun tidak lebih dari Rp50 miliar; Pasal 31E UU PPh|DDTCNews|https://news.ddtc.co.id/berita/nasional/1820052/bukan-pph-final-umkm-pt-dan-cv-masih-bisa-pakai-tarif-pph-11
 PPN|tarif 12%, setara 11% untuk barang dan jasa bukan mewah|dihitung dari 11/12 harga jual; 2026|Direktorat Jenderal Pajak|https://www.pajak.go.id/en/press-releases/pemerintah-terbitkan-aturan-dpp-nilai-lain-dan-besaran-tertentu-ppn
 Wajib menjadi PKP|omzet di atas Rp4,8 miliar setahun|2026|DDTCNews|https://news.ddtc.co.id/berita/nasional/1825102/pengusaha-wajib-cek-lagi-total-omzet-2026-ini-alasannya
 Pajak dividen orang pribadi|10% final|bebas bila diinvestasikan di Indonesia minimal tiga tahun pajak; dividen 2026|DDTCNews|https://news.ddtc.co.id/berita/nasional/1825128/terima-dividen-sepanjang-2026-penuhi-ketentuan-ini-agar-bebas-pajak

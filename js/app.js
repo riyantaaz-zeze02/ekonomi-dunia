@@ -1528,7 +1528,7 @@
     pajak: {
       judul: "Kalkulator pajak penghasilan usaha",
       isian: [["omzet", "Omzet setahun (juta Rp)", 3000, 50], ["laba", "Laba kena pajak setahun (juta Rp)", 600, 10]],
-      catatan: "Taksiran untuk belajar dengan aturan yang berlaku Januari 2027. Belum termasuk pajak dividen dan gaji, PPN, dan pajak daerah. Angka awal adalah contoh fiktif.",
+      catatan: "Taksiran untuk belajar dengan aturan yang berlaku Januari 2027. PPh final tidak berlaku untuk pekerjaan bebas, dan untuk koperasi baru hanya empat tahun pajak. Belum termasuk pajak dividen dan gaji, PPN, dan pajak daerah. Angka awal adalah contoh fiktif.",
       hitung: v => {
         if (!(v.omzet > 0)) return PERLU_ISI;
         const d = pajakUsaha(v.omzet * 1e6, v.laba * 1e6), a = ATURAN_USAHA;
